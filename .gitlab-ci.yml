@@ -27,19 +27,38 @@ cache:
     - flutter --version
     - flutter pub get
 
-    # 🔥 Inject GOOGLE SERVICES
-    - echo "Injecting google-services.json..."
+    # 🔥 Inject GOOGLE SERVICES (mock pour tests CI)
+    - echo "Creating mock google-services.json..."
     - mkdir -p android/app
-    # Essayer base64 d'abord, sinon direct
     - |
-      if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-        echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
-      else
-        echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-      fi
-    
-    # Validation du JSON
-    - cat android/app/google-services.json | python3 -m json.tool > /dev/null || (echo "❌ Invalid JSON!" && exit 1)
+      cat > android/app/google-services.json << 'EOF'
+      {
+        "project_info": {
+          "project_number": "123456789",
+          "project_id": "mock-immo360",
+          "storage_bucket": "mock-immo360.appspot.com"
+        },
+        "client": [
+          {
+            "client_info": {
+              "mobilesdk_app_id": "1:123456789:android:abcdef123456",
+              "android_client_info": {
+                "package_name": "com.example.mobile_client"
+              }
+            },
+            "oauth_client": [],
+            "api_key": [{"current_key": "AIzaSyDummyKeyForCITesting"}],
+            "services": {
+              "appinvite_service": {
+                "other_platform_oauth_client": []
+              }
+            }
+          }
+        ],
+        "configuration_version": "1"
+      }
+      EOF
+    - echo "✅ Mock google-services.json created"
 
 # ---------------------------
 # VERSIONING (only develop)
