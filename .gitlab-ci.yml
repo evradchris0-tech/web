@@ -9,11 +9,7 @@ stages:
 variables:
   LC_ALL: C.UTF-8
   LANG: C.UTF-8
-  FLUTTER_HOME: "/usr/local/flutter"
 
-# ---------------------------
-# GLOBAL CACHE
-# ---------------------------
 cache:
   key: "${CI_COMMIT_REF_SLUG}"
   policy: pull-push
@@ -24,7 +20,7 @@ cache:
     - build/
 
 # ---------------------------
-# GLOBAL BEFORE SCRIPT
+# BEFORE SCRIPT GLOBAL
 # ---------------------------
 .default_before_script:
   before_script:
@@ -32,7 +28,7 @@ cache:
     - flutter pub get
 
 # ---------------------------
-# 0. AUTO VERSIONING
+# VERSIONING (only develop)
 # ---------------------------
 auto_versioning:
   stage: versioning
@@ -49,7 +45,7 @@ auto_versioning:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
 
 # ---------------------------
-# 1. ANALYSE, FORMAT & TEST
+# ANALYSE + TESTS
 # ---------------------------
 analyze_and_test:
   stage: analyze
@@ -68,13 +64,12 @@ analyze_and_test:
     paths:
       - coverage/
     expire_in: 13 weeks
-    when: always
   rules:
     - if: $CI_PIPELINE_SOURCE == "push"
   allow_failure: false
 
 # ---------------------------
-# 2. BUILD DEBUG APK
+# BUILD DEBUG APK
 # ---------------------------
 build_debug_apk:
   stage: build
@@ -91,7 +86,7 @@ build_debug_apk:
     - if: $CI_PIPELINE_SOURCE == "push"
 
 # ---------------------------
-# 3. RELEASE BUILD + DISTRIBUTION
+# RELEASE (ONLY DEVELOP)
 # ---------------------------
 release:
   stage: release
@@ -100,7 +95,11 @@ release:
   script: |
     echo "Restoring keystore..."
     mkdir -p android/app
-    echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+    if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+      echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+    else
+      echo "NO KEYSTORE PROVIDED => skipping signing"
+    fi
 
     echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" > android/key.properties
     echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
@@ -112,21 +111,19 @@ release:
     flutter build appbundle --release --no-pub
 
     echo "Installing Firebase CLI..."
-    curl -sL https://firebase.tools | bash
+    curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
 
     echo "Release built at $(date)" > release-notes.md
 
-    echo "Distributing to Firebase..."
-    firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
-      --app "$FIREBASE_APP_ID" \
-      --release-notes-file release-notes.md \
-      --testers "$TESTERS_EMAILS"
-
-    echo "Sending Slack notification..."
-    echo '{
-      "text": "🎉 Nouvelle Release Flutter ! Commit: '"$CI_COMMIT_SHORT_SHA"' Version: '"$(grep '^version:' pubspec.yaml | awk '{print $2}')"'" Branche: '"$CI_COMMIT_REF_NAME"'"
-    }' > slack.json
-    curl -X POST -H "Content-type: application/json" --data @slack.json "$SLACK_WEBHOOK_URL"
+    if [ -n "$FIREBASE_APP_ID" ]; then
+      echo "Uploading to Firebase..."
+      firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+        --app "$FIREBASE_APP_ID" \
+        --release-notes-file release-notes.md \
+        --testers "$TESTERS_EMAILS"
+    else
+      echo "NO FIREBASE CREDENTIALS — SKIPPING UPLOAD"
+    fi
 
   artifacts:
     paths:
