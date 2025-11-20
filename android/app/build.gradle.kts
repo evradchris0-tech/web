@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
     id("kotlin-android")
 
-    // Google Services plugin (NE PAS mettre version ici)
+    // Google Services plugin
     id("com.google.gms.google-services")
 
     // Flutter plugin ALWAYS after Kotlin + Android
@@ -29,11 +29,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-    }
-    android {
-        defaultConfig {
-            resourceConfigurations += listOf("fr", "en")
-        }
+        resourceConfigurations += listOf("fr", "en")
     }
 
     buildTypes {
@@ -50,6 +46,5 @@ flutter {
 
 dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.6.0"))
-
     implementation("com.google.firebase:firebase-analytics")
 }

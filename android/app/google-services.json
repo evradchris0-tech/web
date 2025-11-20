@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "729080154962",
+    "project_id": "projet-utore-2026",
+    "storage_bucket": "projet-utore-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:729080154962:android:571481cb58b7a3c8f5c88b",
+        "android_client_info": {
+          "package_name": "cm.yaounde.g1.projetutore2026"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhcQUCWnl4nRIwhZfoZA1_dA32oA7mqBI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

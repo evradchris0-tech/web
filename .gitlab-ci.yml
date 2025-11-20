@@ -27,6 +27,14 @@ cache:
     - flutter --version
     - flutter pub get
 
+    # 🔥 Inject GOOGLE SERVICES
+    - echo "Injecting google-services.json..."
+    - mkdir -p android/app
+    - echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+
+    # (Optionnel) Fix NDK Warning – décommenter si nécessaire
+    # sed -i 's/^android {$/android {\n    ndkVersion "27.0.12077973"/' android/app/build.gradle
+
 # ---------------------------
 # VERSIONING (only develop)
 # ---------------------------
@@ -65,7 +73,6 @@ analyze_and_test:
     expire_in: 13 weeks
   rules:
     - if: $CI_PIPELINE_SOURCE == "push"
-  allow_failure: false
 
 # ---------------------------
 # BUILD DEBUG APK
@@ -84,7 +91,7 @@ build_debug_apk:
     - if: $CI_PIPELINE_SOURCE == "push"
 
 # ---------------------------
-# BUILD RELEASE APK (pour toutes les branches)
+# BUILD RELEASE APK
 # ---------------------------
 build_release_apk:
   stage: build
@@ -145,7 +152,7 @@ release:
       when: always
 
 # ---------------------------
-# DEPLOY TO FIREBASE (pour les branches de features)
+# DEPLOY TO FIREBASE (features)
 # ---------------------------
 deploy_to_firebase:
   stage: release

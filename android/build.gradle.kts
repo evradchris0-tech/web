@@ -3,9 +3,7 @@
 // ---------------------------------------------------------
 
 plugins {
-    // Flutter ajoute automatiquement ces plugins depuis settings.gradle.kts
-
-    // Ajout Firebase (apply=false, obligatoire au niveau projet)
+    // Firebase plugin (apply=false)
     id("com.google.gms.google-services") version "4.4.4" apply false
 }
 
@@ -16,6 +14,7 @@ allprojects {
     }
 }
 
+// Custom build directories for multi-projects
 val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
 rootProject.layout.buildDirectory.value(newBuildDir)
 
