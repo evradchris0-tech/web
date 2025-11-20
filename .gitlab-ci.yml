@@ -82,13 +82,14 @@ cache:
 auto_versioning:
   stage: versioning
   script:
+    - echo "Starting auto versioning..."
     - VERSION=$(git describe --tags --always)
     - echo "Applying version: $VERSION"
     - sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
     - git config --global user.email "ci@gitlab.com"
     - git config --global user.name "GitLab CI"
     - git add pubspec.yaml
-    - git commit -m "ci: auto-bump version to $VERSION" || echo "No version update"
+    - git commit -m "ci: auto-bump version to $VERSION" || echo "No version update to commit"
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
       when: always
