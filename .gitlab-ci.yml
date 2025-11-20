@@ -33,16 +33,18 @@ cache:
 auto_versioning:
   stage: versioning
   script:
-    - echo "Auto versioning..."
-    - VERSION=$(git describe --tags --always)
-    - echo "Applying version: $VERSION"
-    - sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
-    - git config --global user.email "ci@gitlab.com"
-    - git config --global user.name "GitLab CI"
-    - git add pubspec.yaml
-    - git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
+    - |
+      echo "Auto versioning..."
+      VERSION=$(git describe --tags --always)
+      echo "Applying version: $VERSION"
+      sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
+      git config --global user.email "ci@gitlab.com"
+      git config --global user.name "GitLab CI"
+      git add pubspec.yaml
+      git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
+      when: always
 
 # ---------------------------
 # ANALYSE + TESTS
@@ -50,15 +52,9 @@ auto_versioning:
 analyze_and_test:
   stage: analyze
   extends: .default_before_script
-  needs:
-    - job: auto_versioning
-      optional: true
   script:
-    - echo "Running format..."
     - flutter format --set-exit-if-changed .
-    - echo "Running analyzer..."
     - flutter analyze --no-pub
-    - echo "Running tests..."
     - flutter test --coverage
   artifacts:
     paths:
@@ -74,9 +70,7 @@ analyze_and_test:
 build_debug_apk:
   stage: build
   extends: .default_before_script
-  needs: ["analyze_and_test"]
   script:
-    - echo "Building debug APK..."
     - flutter build apk --debug --no-pub
   artifacts:
     paths:
@@ -91,11 +85,10 @@ build_debug_apk:
 release:
   stage: release
   extends: .default_before_script
-  needs: ["build_debug_apk"]
   script:
-    - echo "Restoring keystore..."
-    - mkdir -p android/app
     - |
+      echo "Restoring keystore..."
+      mkdir -p android/app
       if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
         echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
       else
@@ -106,13 +99,12 @@ release:
       echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
       echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
       echo "storeFile=upload-keystore.jks" >> android/key.properties
-    - echo "Building release APK & AAB..."
     - flutter build apk --release --no-pub
     - flutter build appbundle --release --no-pub
-    - echo "Installing Firebase CLI..."
-    - curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
-    - echo "Release built at $(date)" > release-notes.md
     - |
+      echo "Installing Firebase CLI..."
+      curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
+      echo "Release built at $(date)" > release-notes.md
       if [ -n "$FIREBASE_APP_ID" ]; then
         echo "Uploading to Firebase..."
         firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
@@ -129,3 +121,4 @@ release:
     expire_in: 3 months
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
+      when: always
