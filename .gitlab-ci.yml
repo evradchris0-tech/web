@@ -34,7 +34,7 @@ cache:
     - .dart_tool/
     - android/.gradle/
     - android/app/.gradle/
-  expire_in: 2 weeks
+  # ⚠️ Removed expire_in (not allowed inside cache blocks)
 
 # Job‑specific caches
 .default_pub_cache:
@@ -52,7 +52,7 @@ cache:
       - android/.gradle/
       - android/app/.gradle/
     policy: pull-push
-    expire_in: 2 weeks
+    # ⚠️ Removed expire_in (not allowed inside cache blocks)
 
 .default_build_cache:
   cache:
@@ -124,7 +124,7 @@ auto_versioning:
 # ---------------------------
 analyze_and_test:
   stage: analyze
-  extends: .default_before_script
+  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
   script:
     - dart format --output=none --set-exit-if-changed .
     - flutter analyze
@@ -141,7 +141,7 @@ analyze_and_test:
 # ---------------------------
 build_debug_apk:
   stage: build
-  extends: .default_before_script
+  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
   script:
     - flutter build apk --debug
   artifacts:
@@ -156,7 +156,7 @@ build_debug_apk:
 # ---------------------------
 build_release_apk:
   stage: build
-  extends: .default_before_script
+  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
   script:
     - flutter build apk --release
   artifacts:
@@ -171,7 +171,7 @@ build_release_apk:
 # ---------------------------
 release:
   stage: release
-  extends: .default_before_script
+  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
   script:
     - echo "Restoring keystore..."
     - mkdir -p android/app
@@ -220,7 +220,7 @@ release:
 # ---------------------------
 deploy_to_firebase:
   stage: release
-  extends: .default_before_script
+  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
   script:
     - flutter build apk --release
     - curl -sL https://firebase.tools | bash || echo "⚠ Firebase CLI missing"
