@@ -1,3 +1,14 @@
+# ---------------------------
+# Optimized & Clean GitLab CI for Flutter + Firebase
+# Includes:
+#  - Mock google-services.json for CI
+#  - Auto versioning on develop
+#  - Build (debug/release)
+#  - Tests + Analyzer
+#  - Firebase App Distribution
+#  - Optimized cache
+# ---------------------------
+
 image: ghcr.io/cirruslabs/flutter:3.32.8
 
 stages:
@@ -9,29 +20,60 @@ stages:
 variables:
   LC_ALL: C.UTF-8
   LANG: C.UTF-8
-
-cache:
-  key: "${CI_COMMIT_REF_SLUG}"
-  policy: pull-push
-  paths:
-    - .pub-cache/
-    - .gradle/
-    - .dart_tool/
-    - build/
+  ANDROID_PACKAGE: "cm.yaounde.g1.projetutore2026"
 
 # ---------------------------
-# BEFORE SCRIPT GLOBAL
+# ADVANCED CACHE SYSTEM (Option 4)
+# ---------------------------
+cache:
+  policy: pull-push
+  # Global fallback cache
+  key: "global-${CI_PROJECT_ID}"
+  paths:
+    - .pub-cache/
+    - .dart_tool/
+    - android/.gradle/
+    - android/app/.gradle/
+  expire_in: 2 weeks
+
+# Job‑specific caches
+.default_pub_cache:
+  cache:
+    key: "pub-${CI_PROJECT_ID}-$(sha256sum pubspec.lock | cut -d ' ' -f1)"
+    paths:
+      - .pub-cache/
+      - .dart_tool/
+    policy: pull-push
+
+.default_gradle_cache:
+  cache:
+    key: "gradle-${CI_PROJECT_ID}-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - android/.gradle/
+      - android/app/.gradle/
+    policy: pull-push
+    expire_in: 2 weeks
+
+.default_build_cache:
+  cache:
+    key: "build-${CI_COMMIT_REF_SLUG}-${CI_JOB_NAME}"
+    paths:
+      - build/
+    policy: pull-push
+
+# ---------------------------
+# GLOBAL BEFORE SCRIPT
 # ---------------------------
 .default_before_script:
   before_script:
     - flutter --version
     - flutter pub get
 
-    # 🔥 Inject GOOGLE SERVICES (mock pour tests CI)
+    # Mock google-services.json for CI
     - echo "Creating mock google-services.json..."
     - mkdir -p android/app
     - |
-      cat > android/app/google-services.json << 'EOF'
+      cat > android/app/google-services.json << EOF
       {
         "project_info": {
           "project_number": "123456789",
@@ -43,7 +85,7 @@ cache:
             "client_info": {
               "mobilesdk_app_id": "1:123456789:android:abcdef123456",
               "android_client_info": {
-                "package_name": "com.example.mobile_client"
+                "package_name": "cm.yaounde.g1.projetutore2026"
               }
             },
             "oauth_client": [],
@@ -58,7 +100,7 @@ cache:
         "configuration_version": "1"
       }
       EOF
-    - echo "✅ Mock google-services.json created"
+    - echo "Mock google-services.json created"
 
 # ---------------------------
 # VERSIONING (only develop)
@@ -66,31 +108,26 @@ cache:
 auto_versioning:
   stage: versioning
   script:
-    - |
-      echo "Auto versioning..."
-      VERSION=$(git describe --tags --always)
-      echo "Applying version: $VERSION"
-      sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
-      git config --global user.email "ci@gitlab.com"
-      git config --global user.name "GitLab CI"
-      git add pubspec.yaml
-      git commit -m "ci: auto-bump version to $VERSION" || echo "No changes to commit."
+    - VERSION=$(git describe --tags --always)
+    - echo "Applying version: $VERSION"
+    - sed -i "s/^version:.*/version: $VERSION/" pubspec.yaml
+    - git config --global user.email "ci@gitlab.com"
+    - git config --global user.name "GitLab CI"
+    - git add pubspec.yaml
+    - git commit -m "ci: auto-bump version to $VERSION" || echo "No version update"
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
       when: always
 
 # ---------------------------
-# ANALYSE + TESTS
+# ANALYZE + TESTS
 # ---------------------------
 analyze_and_test:
   stage: analyze
   extends: .default_before_script
   script:
-    - echo "Running format check..."
-    - dart format --output=none --set-exit-if-changed . || true
-    - echo "Running analyzer..."
+    - dart format --output=none --set-exit-if-changed .
     - flutter analyze
-    - echo "Running tests..."
     - flutter test --coverage
   artifacts:
     paths:
@@ -106,7 +143,6 @@ build_debug_apk:
   stage: build
   extends: .default_before_script
   script:
-    - echo "Building debug APK..."
     - flutter build apk --debug
   artifacts:
     paths:
@@ -122,7 +158,6 @@ build_release_apk:
   stage: build
   extends: .default_before_script
   script:
-    - echo "Building release APK..."
     - flutter build apk --release
   artifacts:
     paths:
@@ -138,28 +173,30 @@ release:
   stage: release
   extends: .default_before_script
   script:
+    - echo "Restoring keystore..."
+    - mkdir -p android/app
     - |
-      echo "Restoring keystore..."
-      mkdir -p android/app
       if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
         echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
       else
-        echo "NO KEYSTORE PROVIDED => skipping signing"
+        echo "NO KEYSTORE PROVIDED → skipping signing"
       fi
     - |
       echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" > android/key.properties
       echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
       echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
       echo "storeFile=upload-keystore.jks" >> android/key.properties
-    - echo "Building release APK & AAB..."
+
     - flutter build apk --release
     - flutter build appbundle --release
+
+    - echo "Installing Firebase CLI..."
+    - curl -sL https://firebase.tools | bash || echo "⚠ Firebase CLI missing"
+
+    - echo "Release build from develop branch" > release-notes.md
+
     - |
-      echo "Installing Firebase CLI..."
-      curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
-      echo "Release built at $(date)" > release-notes.md
       if [ -n "$FIREBASE_APP_ID" ]; then
-        echo "Uploading to Firebase..."
         firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
           --app "$FIREBASE_APP_ID" \
           --release-notes-file release-notes.md \
@@ -167,30 +204,29 @@ release:
       else
         echo "NO FIREBASE CREDENTIALS — SKIPPING UPLOAD"
       fi
+
   artifacts:
     paths:
       - build/app/outputs/flutter-apk/app-release.apk
       - build/app/outputs/bundle/release/app-release.aab
     expire_in: 3 months
+
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
       when: always
 
 # ---------------------------
-# DEPLOY TO FIREBASE (features)
+# FIREBASE DEPLOY FOR FEATURES
 # ---------------------------
 deploy_to_firebase:
   stage: release
   extends: .default_before_script
   script:
-    - echo "Building APK for Firebase distribution..."
     - flutter build apk --release
+    - curl -sL https://firebase.tools | bash || echo "⚠ Firebase CLI missing"
+    - echo "Test build from $CI_COMMIT_REF_NAME" > release-notes.md
     - |
-      echo "Installing Firebase CLI..."
-      curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
-      echo "Test build from $CI_COMMIT_REF_NAME at $(date)" > release-notes.md
       if [ -n "$FIREBASE_APP_ID" ]; then
-        echo "Uploading to Firebase App Distribution..."
         firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
           --app "$FIREBASE_APP_ID" \
           --release-notes-file release-notes.md \
