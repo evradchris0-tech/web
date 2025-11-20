@@ -27,13 +27,13 @@ cache:
     - flutter --version
     - flutter pub get
 
-    # 🔥 Inject GOOGLE SERVICES
+    # 🔥 Inject GOOGLE SERVICES (Base64 decode)
     - echo "Injecting google-services.json..."
     - mkdir -p android/app
-    - echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-
-    # (Optionnel) Fix NDK Warning – décommenter si nécessaire
-    # sed -i 's/^android {$/android {\n    ndkVersion "27.0.12077973"/' android/app/build.gradle
+    - echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+    
+    # Validation du JSON
+    - cat android/app/google-services.json | head -n 3
 
 # ---------------------------
 # VERSIONING (only develop)
@@ -180,3 +180,4 @@ deploy_to_firebase:
   rules:
     - if: '$CI_COMMIT_REF_NAME != "develop" && $CI_COMMIT_REF_NAME != "main"'
       when: manual
+      allow_failure: true
