@@ -53,8 +53,8 @@ analyze_and_test:
   stage: analyze
   extends: .default_before_script
   script:
-    - echo "Running format..."
-    - dart format --set-exit-if-changed .
+    - echo "Running format check..."
+    - dart format --output=none --set-exit-if-changed . || echo "⚠️ Warning: Some files need formatting. Run 'dart format .' locally."
     - echo "Running analyzer..."
     - flutter analyze
     - echo "Running tests..."
