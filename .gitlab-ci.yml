@@ -1,25 +1,4 @@
-Parfait ! Votre configuration est **100% correcte** ! ✅
 
-Le `applicationId` et `namespace` correspondent bien à `cm.yaounde.g1.projetutore2026`.
-
-## 🔍 Alors pourquoi ça échoue ?
-
-Le problème vient du **mock `google-services.json`** que j'ai créé - j'ai peut-être fait une erreur de frappe dans le package name.
-
-## ✅ SOLUTION FINALE
-
-Vérifiez que dans votre `.gitlab-ci.yml`, le mock a **EXACTEMENT** ce package name :Le mock est correct. Regardons votre `.gitlab-ci.yml` actuel - **partagez-moi la section `before_script`** complète pour que je vérifie.
-
-Ou faites ceci :
-
-```bash
-# Vérifiez votre .gitlab-ci.yml ligne par ligne
-cat .gitlab-ci.yml | grep -A 30 "before_script"
-```
-
-Il y a probablement une **faute de frappe** dans le package_name du mock de votre fichier actuel.
-
-**Alternative rapide** : Copiez-collez **TOUT** l'artifact `gitlab_ci_mock` dans votre `.gitlab-ci.yml` (remplacez juste la section `before_script`) et relancez ! 🚀
 
 
 image: ghcr.io/cirruslabs/flutter:3.32.8
@@ -230,3 +209,4 @@ deploy_to_firebase:
     - if: '$CI_COMMIT_REF_NAME != "develop" && $CI_COMMIT_REF_NAME != "main"'
       when: manual
       allow_failure: true
+
