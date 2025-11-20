@@ -23,43 +23,17 @@ variables:
   ANDROID_PACKAGE: "cm.yaounde.g1.projetutore2026"
 
 # ---------------------------
-# ADVANCED CACHE SYSTEM (Option 4)
+# SIMPLE CACHE SYSTEM
 # ---------------------------
 cache:
+  key: "${CI_COMMIT_REF_SLUG}"
   policy: pull-push
-  # Global fallback cache
-  key: "global-${CI_PROJECT_ID}"
   paths:
     - .pub-cache/
+    - .gradle/
     - .dart_tool/
-    - android/.gradle/
-    - android/app/.gradle/
-  # ⚠️ Removed expire_in (not allowed inside cache blocks)
+    - build/
 
-# Job‑specific caches
-.default_pub_cache:
-  cache:
-    key: "pub-${CI_PROJECT_ID}-$(sha256sum pubspec.lock | cut -d ' ' -f1)"
-    paths:
-      - .pub-cache/
-      - .dart_tool/
-    policy: pull-push
-
-.default_gradle_cache:
-  cache:
-    key: "gradle-${CI_PROJECT_ID}-${CI_COMMIT_REF_SLUG}"
-    paths:
-      - android/.gradle/
-      - android/app/.gradle/
-    policy: pull-push
-    # ⚠️ Removed expire_in (not allowed inside cache blocks)
-
-.default_build_cache:
-  cache:
-    key: "build-${CI_COMMIT_REF_SLUG}-${CI_JOB_NAME}"
-    paths:
-      - build/
-    policy: pull-push
 
 # ---------------------------
 # GLOBAL BEFORE SCRIPT
@@ -124,7 +98,7 @@ auto_versioning:
 # ---------------------------
 analyze_and_test:
   stage: analyze
-  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
+  extends: .default_before_script
   script:
     - dart format --output=none --set-exit-if-changed .
     - flutter analyze
@@ -141,7 +115,7 @@ analyze_and_test:
 # ---------------------------
 build_debug_apk:
   stage: build
-  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
+  extends: .default_before_script
   script:
     - flutter build apk --debug
   artifacts:
@@ -156,7 +130,7 @@ build_debug_apk:
 # ---------------------------
 build_release_apk:
   stage: build
-  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
+  extends: .default_before_script
   script:
     - flutter build apk --release
   artifacts:
@@ -171,7 +145,7 @@ build_release_apk:
 # ---------------------------
 release:
   stage: release
-  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
+  extends: .default_before_script
   script:
     - echo "Restoring keystore..."
     - mkdir -p android/app
@@ -220,7 +194,7 @@ release:
 # ---------------------------
 deploy_to_firebase:
   stage: release
-  extends: [.default_before_script, .default_pub_cache, .default_gradle_cache, .default_build_cache]
+  extends: .default_before_script
   script:
     - flutter build apk --release
     - curl -sL https://firebase.tools | bash || echo "⚠ Firebase CLI missing"
