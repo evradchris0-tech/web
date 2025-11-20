@@ -53,8 +53,11 @@ analyze_and_test:
   stage: analyze
   extends: .default_before_script
   script:
-    - flutter format --set-exit-if-changed .
-    - flutter analyze --no-pub
+    - echo "Running format..."
+    - dart format --set-exit-if-changed .
+    - echo "Running analyzer..."
+    - flutter analyze
+    - echo "Running tests..."
     - flutter test --coverage
   artifacts:
     paths:
@@ -71,10 +74,27 @@ build_debug_apk:
   stage: build
   extends: .default_before_script
   script:
-    - flutter build apk --debug --no-pub
+    - echo "Building debug APK..."
+    - flutter build apk --debug
   artifacts:
     paths:
       - build/app/outputs/flutter-apk/app-debug.apk
+    expire_in: 13 weeks
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push"
+
+# ---------------------------
+# BUILD RELEASE APK (pour toutes les branches)
+# ---------------------------
+build_release_apk:
+  stage: build
+  extends: .default_before_script
+  script:
+    - echo "Building release APK..."
+    - flutter build apk --release
+  artifacts:
+    paths:
+      - build/app/outputs/flutter-apk/app-release.apk
     expire_in: 13 weeks
   rules:
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -99,8 +119,9 @@ release:
       echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
       echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
       echo "storeFile=upload-keystore.jks" >> android/key.properties
-    - flutter build apk --release --no-pub
-    - flutter build appbundle --release --no-pub
+    - echo "Building release APK & AAB..."
+    - flutter build apk --release
+    - flutter build appbundle --release
     - |
       echo "Installing Firebase CLI..."
       curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
@@ -122,3 +143,33 @@ release:
   rules:
     - if: '$CI_COMMIT_REF_NAME == "develop"'
       when: always
+
+# ---------------------------
+# DEPLOY TO FIREBASE (pour les branches de features)
+# ---------------------------
+deploy_to_firebase:
+  stage: release
+  extends: .default_before_script
+  script:
+    - echo "Building APK for Firebase distribution..."
+    - flutter build apk --release
+    - |
+      echo "Installing Firebase CLI..."
+      curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
+      echo "Test build from $CI_COMMIT_REF_NAME at $(date)" > release-notes.md
+      if [ -n "$FIREBASE_APP_ID" ]; then
+        echo "Uploading to Firebase App Distribution..."
+        firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+          --app "$FIREBASE_APP_ID" \
+          --release-notes-file release-notes.md \
+          --testers "$TESTERS_EMAILS"
+      else
+        echo "NO FIREBASE CREDENTIALS — SKIPPING UPLOAD"
+      fi
+  artifacts:
+    paths:
+      - build/app/outputs/flutter-apk/app-release.apk
+    expire_in: 1 month
+  rules:
+    - if: '$CI_COMMIT_REF_NAME != "develop" && $CI_COMMIT_REF_NAME != "main"'
+      when: manual
