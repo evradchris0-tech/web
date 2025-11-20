@@ -53,13 +53,13 @@ analyze_and_test:
   needs:
     - job: auto_versioning
       optional: true
-  script: |
-    echo "Running format..."
-    flutter format --set-exit-if-changed .
-    echo "Running analyzer..."
-    flutter analyze --no-pub
-    echo "Running tests..."
-    flutter test --coverage
+  script:
+    - echo "Running format..."
+    - flutter format --set-exit-if-changed .
+    - echo "Running analyzer..."
+    - flutter analyze --no-pub
+    - echo "Running tests..."
+    - flutter test --coverage
   artifacts:
     paths:
       - coverage/
@@ -75,9 +75,9 @@ build_debug_apk:
   stage: build
   extends: .default_before_script
   needs: ["analyze_and_test"]
-  script: |
-    echo "Building debug APK..."
-    flutter build apk --debug --no-pub
+  script:
+    - echo "Building debug APK..."
+    - flutter build apk --debug --no-pub
   artifacts:
     paths:
       - build/app/outputs/flutter-apk/app-debug.apk
@@ -92,39 +92,36 @@ release:
   stage: release
   extends: .default_before_script
   needs: ["build_debug_apk"]
-  script: |
-    echo "Restoring keystore..."
-    mkdir -p android/app
-    if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-      echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
-    else
-      echo "NO KEYSTORE PROVIDED => skipping signing"
-    fi
-
-    echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" > android/key.properties
-    echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
-    echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
-    echo "storeFile=upload-keystore.jks" >> android/key.properties
-
-    echo "Building release APK & AAB..."
-    flutter build apk --release --no-pub
-    flutter build appbundle --release --no-pub
-
-    echo "Installing Firebase CLI..."
-    curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
-
-    echo "Release built at $(date)" > release-notes.md
-
-    if [ -n "$FIREBASE_APP_ID" ]; then
-      echo "Uploading to Firebase..."
-      firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
-        --app "$FIREBASE_APP_ID" \
-        --release-notes-file release-notes.md \
-        --testers "$TESTERS_EMAILS"
-    else
-      echo "NO FIREBASE CREDENTIALS — SKIPPING UPLOAD"
-    fi
-
+  script:
+    - echo "Restoring keystore..."
+    - mkdir -p android/app
+    - |
+      if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+        echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+      else
+        echo "NO KEYSTORE PROVIDED => skipping signing"
+      fi
+    - |
+      echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" > android/key.properties
+      echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/key.properties
+      echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/key.properties
+      echo "storeFile=upload-keystore.jks" >> android/key.properties
+    - echo "Building release APK & AAB..."
+    - flutter build apk --release --no-pub
+    - flutter build appbundle --release --no-pub
+    - echo "Installing Firebase CLI..."
+    - curl -sL https://firebase.tools | bash || echo "Firebase CLI missing"
+    - echo "Release built at $(date)" > release-notes.md
+    - |
+      if [ -n "$FIREBASE_APP_ID" ]; then
+        echo "Uploading to Firebase..."
+        firebase appdistribution:distribute build/app/outputs/flutter-apk/app-release.apk \
+          --app "$FIREBASE_APP_ID" \
+          --release-notes-file release-notes.md \
+          --testers "$TESTERS_EMAILS"
+      else
+        echo "NO FIREBASE CREDENTIALS — SKIPPING UPLOAD"
+      fi
   artifacts:
     paths:
       - build/app/outputs/flutter-apk/app-release.apk
